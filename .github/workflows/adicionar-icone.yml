@@ -1,0 +1,68 @@
+
+name: Adicionar icone oficial rclone
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  adicionar-icone:
+    runs-on: windows-latest
+
+    steps:
+      - name: Preparar pastas
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force input, output, tools
+
+      - name: Baixar executaveis originais
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download v1.76.0-win7-original `
+            --repo $env:GITHUB_REPOSITORY `
+            --pattern "rclone-v1.76.0-win7-x64.exe" `
+            --dir input
+
+          gh release download v1.76.0-win7-original `
+            --repo $env:GITHUB_REPOSITORY `
+            --pattern "rclone-v1.76.0-win7-x86.exe" `
+            --dir input
+
+      - name: Baixar ferramenta e icone oficial
+        shell: pwsh
+        run: |
+          Invoke-WebRequest `
+            "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" `
+            -OutFile tools/rcedit.exe
+
+          Invoke-WebRequest `
+            "https://raw.githubusercontent.com/rclone/rclone/v1.76.0/graphics/logo/ico/logo_symbol_color.ico" `
+            -OutFile tools/rclone.ico
+
+      - name: Aplicar icone
+        shell: pwsh
+        run: |
+          Copy-Item input/rclone-v1.76.0-win7-x64.exe output/rclone-v1.76.0-win7-x64.exe
+          Copy-Item input/rclone-v1.76.0-win7-x86.exe output/rclone-v1.76.0-win7-x86.exe
+
+          & tools/rcedit.exe output/rclone-v1.76.0-win7-x64.exe --set-icon tools/rclone.ico
+          if ($LASTEXITCODE -ne 0) { throw "Erro no executavel x64" }
+
+          & tools/rcedit.exe output/rclone-v1.76.0-win7-x86.exe --set-icon tools/rclone.ico
+          if ($LASTEXITCODE -ne 0) { throw "Erro no executavel x86" }
+
+      - name: Publicar novos executaveis
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v1.76.0-win7-icone `
+            output/rclone-v1.76.0-win7-x64.exe `
+            output/rclone-v1.76.0-win7-x86.exe `
+            --repo $env:GITHUB_REPOSITORY `
+            --title "rclone v1.76.0 Windows 7 - Icone oficial" `
+            --notes "Executaveis originais com icone oficial do rclone. Sem recompilacao."
